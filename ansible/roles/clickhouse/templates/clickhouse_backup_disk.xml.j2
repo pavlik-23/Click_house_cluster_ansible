@@ -1,0 +1,14 @@
+<clickhouse>
+  <storage_configuration>
+    <disks>
+      <backups>
+        <type>local</type>
+        <path>{{ clickhouse_backup_path | default('/backups/') }}</path>
+      </backups>
+    </disks>
+  </storage_configuration>
+  <backups>
+    <allowed_disk>backups</allowed_disk>
+    <allowed_path>{{ clickhouse_backup_path | default('/backups/') }}</allowed_path>
+  </backups>
+</clickhouse>

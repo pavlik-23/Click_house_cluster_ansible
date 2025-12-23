@@ -1,0 +1,10 @@
+<clickhouse>
+  <zookeeper>
+    {% for s in zookeeper_servers %}
+    <node>
+      <host>{{ s.host }}</host>
+      <port>{{ s.port | default(zookeeper_client_port) }}</port>
+    </node>
+    {% endfor %}
+  </zookeeper>
+</clickhouse>

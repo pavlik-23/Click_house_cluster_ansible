@@ -1,0 +1,55 @@
+<clickhouse>
+  <!-- Profiles (trebuie să existe profilul 'default' dacă îl referim la useri) -->
+  <profiles>
+    <default>
+      {# poți seta limite aici dacă vrei; altfel lasă gol #}
+      {# Exemplu (opțional):
+      <max_memory_usage>10000000000</max_memory_usage>
+      #}
+    </default>
+
+    <!-- (opțional) profil doar-read -->
+    <readonly>
+      <readonly>1</readonly>
+    </readonly>
+  </profiles>
+
+  <!-- Users + ACL -->
+  <users>
+    <!-- userul implicit -->
+    <default>
+      <password>{{ clickhouse_default_password }}</password>
+      <networks>
+        <ip>::/0</ip>
+      </networks>
+      <profile>default</profile>
+      <quota>default</quota>
+    </default>
+
+    <!-- (opțional) user pentru replicare / aplicații -->
+    <{{ clickhouse_replication_user }}>
+      <password>{{ clickhouse_replication_password }}</password>
+      <networks>
+        <ip>::/0</ip>
+      </networks>
+      <profile>default</profile>
+      <quota>default</quota>
+    </{{ clickhouse_replication_user }}>
+  </users>
+
+  <!-- Quotas (trebuie să existe 'default' dacă îl referim la useri) -->
+  <quotas>
+    <default>
+      <!-- fără limite -> interval cu 0 -->
+      <interval>
+        <duration>3600</duration>
+        <queries>0</queries>
+        <errors>0</errors>
+        <result_rows>0</result_rows>
+        <read_rows>0</read_rows>
+        <execution_time>0</execution_time>
+      </interval>
+    </default>
+  </quotas>
+</clickhouse>
+

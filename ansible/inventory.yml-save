@@ -1,0 +1,31 @@
+all:
+  children:
+
+    check:
+      hosts:
+        "10.192.24.147":
+          ansible_user: root
+          ping_check: true
+          check_ports: [2183, 2898, 3898, 2898, 3988, 8125, 9001, 9010, 9365, 9100, 9181]
+#	  check_ports: [ {{ zookeeper_client_port }},  2888, 3888,  {{ clickhouse_http_port }},  {{ clickhouse_tcp_port }},  {{ clickhouse_interserver_http_port }},  9365, 9100, 9181]
+        "10.192.24.149":
+          ansible_user: root
+          ping_check: true
+          check_ports: [2183, 2898, 3898, 2898, 3988, 8125, 9001, 9010, 9365, 9100, 9181]
+        "10.192.24.151":
+          ansible_user: root
+          ping_check: true
+          check_ports: [2183, 2898, 3898, 2898, 3988, 8125, 9001, 9010, 9365, 9100, 9181]
+
+    clickhouse:
+      hosts:
+        "10.192.24.147":
+          ansible_user: root
+          ping_check: true
+        "10.192.24.149":
+          ansible_user: root
+          ping_check: true
+        "10.192.24.151":
+          ansible_user: root
+          ping_check: true
+

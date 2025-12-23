@@ -1,0 +1,20 @@
+
+services:
+  zookeeper:
+    image: "{{ zookeeper_image }}:{{ zookeeper_version }}"
+    hostname: "zookeeper_{{ clickhouse_cluster_name }}_{{ inventory_hostname_short }}"
+    container_name: "zookeeper_{{ clickhouse_cluster_name }}_{{ inventory_hostname_short }}"
+    mem_limit: "{{ zookeeper_mem_limit }}"
+    network_mode: "host"
+    restart: always
+
+    # environment:
+    #   - ALLOW_ANONYMOUS_LOGIN=yes
+    #   - ZOO_SERVERS={{ zookeeper_servers | map(attribute='host') | join(',') }}
+    #   - ZOO_4LW_COMMANDS_WHITELIST=*
+
+    volumes:
+      - "./zoo.cfg:/conf/zoo.cfg:rw"
+      - "./data:/data:rw"
+      - "./logs:/logs:rw"
+

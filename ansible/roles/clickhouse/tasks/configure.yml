@@ -1,0 +1,84 @@
+---
+# ===========================
+# Configure ZooKeeper + ClickHouse
+# ===========================
+
+# ---------- ZooKeeper ----------
+- name: Ensure ZooKeeper directories exist
+  file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - "{{ zookeeper_data_dir }}"
+    - "{{ zookeeper_logs_dir }}"
+
+- name: Render zoo.cfg
+  template:
+    src: zoo.cfg.j2
+    dest: "{{ zookeeper_conf_file }}"
+    mode: "0644"
+
+- name: Render myid
+  template:
+    src: myid.j2
+    dest: "{{ zookeeper_data_dir }}/myid"
+    mode: "0644"
+
+# ---------- ClickHouse ----------
+- name: Ensure ClickHouse directories exist
+  file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - "{{ clickhouse_config_dir }}"
+    - "{{ clickhouse_users_dir }}"
+    - "{{ clickhouse_logs_dir }}"
+    - "{{ clickhouse_data_dir }}"
+
+# Colectăm toate template-urile CH din templates/, EXCEPTÂND users.xml.j2
+- name: Collect CH config templates from templates/ (exclude users.xml.j2)
+  set_fact:
+    ch_templates: >-
+      {{ query('fileglob', role_path ~ '/templates/*.xml.j2')
+         | reject('search', 'users\\.xml\\.j2$')
+         | list }}
+
+- name: Fail if no CH templates found
+  fail:
+    msg: >-
+      Nu am găsit template-uri în {{ role_path }}/templates/*.xml.j2 (excluzând users.xml.j2).
+  when: ch_templates | length == 0
+
+- name: Render ClickHouse config.d files
+  template:
+    src: "{{ item }}"
+    dest: "{{ clickhouse_config_dir }}/{{ item | basename | regex_replace('.j2$', '') }}"
+    mode: "0644"
+  loop: "{{ ch_templates }}"
+
+
+- name: Remove users.xml from config.d if exists
+  file:
+    path: "{{ clickhouse_config_dir }}/users.xml"
+    state: absent
+
+# users.xml — separat, în users.d
+- name: Render ClickHouse users.xml into users.d
+  template:
+    src: "{{ role_path }}/templates/users.xml.j2"
+    dest: "{{ clickhouse_users_dir }}/users.xml"
+    mode: "0644"
+
+# Permisii pentru containerul clickhouse (uid/gid 101)
+- name: Fix ownership for ClickHouse config and users
+  file:
+    path: "{{ item }}"
+    owner: 101
+    group: 101
+    recurse: true
+  loop:
+    - "{{ clickhouse_config_dir }}"
+    - "{{ clickhouse_users_dir }}"
+

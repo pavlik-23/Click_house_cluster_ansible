@@ -1,0 +1,142 @@
+###############################################################
+# 🧭 General Settings
+###############################################################
+
+timezone: "Europe/Chisinau"
+
+
+###############################################################
+# ⚙️ CLICKHOUSE CONFIGURATION
+###############################################################
+
+# Image & version
+clickhouse_image: clickhouse/clickhouse-server
+clickhouse_version: "23.3.13.6"
+
+# Cluster identity
+clickhouse_cluster_name: ch_pasa
+
+# Authentication
+clickhouse_replication_user: "pasa"
+clickhouse_default_password: ""
+clickhouse_replication_password: ""
+
+# Resource limits
+clickhouse_mem_limit: "8192m"
+
+
+###############################################################
+# 🔌 CLICKHOUSE PORTS
+###############################################################
+
+# Native/TCP protocol (client nativ + distributed)
+clickhouse_tcp_port: 9001
+
+# HTTP API (pentru UI, Grafana, curl, JDBC/ODBC prin HTTP)
+clickhouse_http_port: 8125
+
+# Inter-server HTTP (replica exchange între noduri)
+clickhouse_interserver_http_port: 9010
+
+# Hostname pentru inter-server (implicit IP-ul local)
+clickhouse_interserver_host: "{{ hostvars[inventory_hostname].ansible_host | default(inventory_hostname) }}"
+
+# Protocoale de compatibilitate (0 = dezactivat)
+clickhouse_mysql_port: 0          # Default CH: 9004
+clickhouse_postgresql_port: 0     # Default CH: 9005
+clickhouse_grpc_port: 0           # Default CH: 9100
+
+# Monitoring & metrics
+clickhouse_prometheus_port: 9365  # Prometheus endpoint (/metrics)
+clickhouse_graphite_port: 0       # Graphite (default 42000 dacă folosești)
+
+
+###############################################################
+# 🧱 CLICKHOUSE PATHS
+###############################################################
+
+# Macros
+clickhouse_macro_replica: "{{ inventory_hostname_short }}"
+
+# Paths
+clickhouse_data_path: "/storage/clickhouse/clickhouse_{{ clickhouse_cluster_name }}"
+clickhouse_data_dir: "{{ clickhouse_data_path }}/data"
+clickhouse_logs_dir: "{{ clickhouse_data_path }}/log"
+clickhouse_config_dir: "{{ clickhouse_data_path }}/config.d"
+clickhouse_users_dir: "{{ clickhouse_data_path }}/users.d"
+
+
+###############################################################
+# 🦓 ZOOKEEPER CONFIGURATION
+###############################################################
+
+# Image & version
+zookeeper_image: zookeeper
+zookeeper_version: "3.7.1"
+
+# Cluster identity
+zookeeper_cluster_name: "zookeeper_{{ clickhouse_cluster_name }}"
+
+# Resource limits
+zookeeper_mem_limit: "2048m"
+
+# 4-letter word whitelist (for ruok/srvr/mntr/stat)
+zk_4lw_whitelist: "ruok,srvr,mntr,stat"
+
+
+###############################################################
+# 🔌 ZOOKEEPER PORTS
+###############################################################
+
+# Client port (folosit de ClickHouse)
+zookeeper_client_port: 2183
+
+# Quorum & election ports
+zookeeper_quorum_port: 2898    # Peer sync
+zookeeper_election_port: 3898  # Leader election
+
+
+###############################################################
+# 📁 ZOOKEEPER PATHS
+###############################################################
+
+zookeeper_data_path: "/storage/clickhouse/{{ zookeeper_cluster_name }}"
+zookeeper_data_dir: "{{ zookeeper_data_path }}/data"
+zookeeper_logs_dir: "{{ zookeeper_data_path }}/logs"
+zookeeper_conf_file: "{{ zookeeper_data_path }}/zoo.cfg"
+
+
+###############################################################
+# 🧩 ZOOKEEPER CLUSTER NODES
+###############################################################
+
+zookeeper_servers:
+  - { id: 1, host: "10.192.24.147" }
+  - { id: 2, host: "10.192.24.149" }
+  - { id: 3, host: "10.192.24.151" }
+
+# Calcul automat al myid (în funcție de host)
+zookeeper_myid: >-
+  {{
+    (
+      zookeeper_servers
+      | selectattr('host', 'equalto', ansible_host | default(inventory_hostname))
+      | map(attribute='id')
+      | first
+    ) | default(1)
+  }}
+
+
+###############################################################
+# 🐳 DOCKER CONTAINER NAMES
+###############################################################
+
+# Extrage IP-ul real pentru consistent naming
+host_ip: "{{ hostvars[inventory_hostname].ansible_host | default(inventory_hostname) }}"
+
+# Nume container ClickHouse (match cu docker-compose)
+clickhouse_container_name: "clickhouse_{{ clickhouse_cluster_name }}_{{ host_ip }}"
+
+# Nume container ZooKeeper (match cu docker-compose)
+zookeeper_container_name: "zookeeper_{{ clickhouse_cluster_name }}_{{ host_ip }}"
+

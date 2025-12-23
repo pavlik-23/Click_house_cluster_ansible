@@ -1,0 +1,99 @@
+---
+# ===========================
+# Configure ZooKeeper + CH
+# ===========================
+
+# ---------- ZooKeeper ----------
+- name: Ensure ZooKeeper directories exist
+  file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - "{{ zookeeper_data_dir }}"
+    - "{{ zookeeper_logs_dir }}"
+
+- name: Render zoo.cfg
+  template:
+    src: zoo.cfg.j2
+    dest: "{{ zookeeper_conf_file }}"
+    mode: "0644"
+
+- name: Render myid
+  template:
+    src: myid.j2
+    dest: "{{ zookeeper_data_dir }}/myid"
+    mode: "0644"
+
+# ---------- ClickHouse ----------
+- name: Ensure ClickHouse directories exist
+  file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - "{{ clickhouse_config_dir }}"
+    - "{{ clickhouse_users_dir }}"
+    - "{{ clickhouse_logs_dir }}"
+    - "{{ clickhouse_data_dir }}"
+
+# Colectăm toate .j2 relevante din ambele locații pe care le ai în repo
+- name: Collect CH config templates (root and xml.j2 subfolder)
+  set_fact:
+    ch_templates_root: "{{ query('fileglob', role_path ~ '/templates/*.xml.j2') }}"
+    ch_templates_sub:  "{{ query('fileglob', role_path ~ '/templates/xml.j2/*.j2') }}"
+
+- name: Merge CH templates list
+  set_fact:
+    ch_templates: "{{ (ch_templates_root | default([])) + (ch_templates_sub | default([])) }}"
+
+- name: Fail if no CH templates found
+  fail:
+    msg: >-
+      Nu am găsit niciun template pentru ClickHouse.
+      Caut în:
+        - {{ role_path }}/templates/*.xml.j2
+        - {{ role_path }}/templates/xml.j2/*.j2
+  when: ch_templates | length == 0
+
+- name: Render ClickHouse config.d files
+  template:
+    src: "{{ item }}"
+    dest: "{{ clickhouse_config_dir }}/{{ item | basename | regex_replace('.j2$', '') }}"
+    mode: "0644"
+  loop: "{{ ch_templates }}"
+  register: ch_cfg_render
+
+# Plasă de siguranță: dacă după templating nu există niciun .xml, scriem dummy.xml
+- name: Ensure at least one config exists in config.d (dummy.xml)
+  copy:
+    content: "<clickhouse/>"
+    dest: "{{ clickhouse_config_dir }}/dummy.xml"
+    mode: "0644"
+  when: query('fileglob', clickhouse_config_dir ~ '/*.xml') | length == 0
+
+# Curățăm dummy.xml dacă avem fișiere reale (altceva decât dummy.xml)
+- name: Remove dummy.xml if real configs exist
+  file:
+    path: "{{ clickhouse_config_dir }}/dummy.xml"
+    state: absent
+  when: >
+    (query('fileglob', clickhouse_config_dir ~ '/*.xml')
+      | map('basename')
+      | reject('equalto','dummy.xml')
+      | list
+      | length) > 0
+
+# users.xml (opțional)
+- name: Check if users.xml.j2 exists
+  stat:
+    path: "{{ role_path }}/templates/users.xml.j2"
+  register: users_tpl
+
+- name: Render ClickHouse users.xml if template is present
+  template:
+    src: "{{ role_path }}/templates/users.xml.j2"
+    dest: "{{ clickhouse_users_dir }}/users.xml"
+    mode: "0644"
+  when: users_tpl.stat.exists
+

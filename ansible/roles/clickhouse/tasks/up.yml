@@ -1,0 +1,24 @@
+- name: Write CH compose
+  template:
+    src: docker-compose-clickhouse.yml.j2
+    dest: "{{ clickhouse_data_path }}/docker-compose.yml"
+    mode: "0644"
+
+- name: Write ZK compose
+  template:
+    src: docker-compose-zookeeper.yml.j2
+    dest: "{{ zookeeper_data_path }}/docker-compose.yml"
+    mode: "0644"
+
+- name: Up ZooKeeper
+  command: docker compose up -d
+  args: { chdir: "{{ zookeeper_data_path }}" }
+  register: zk_up
+  changed_when: "'Started' in zk_up.stdout or 'Recreating' in zk_up.stdout"
+
+- name: Up ClickHouse
+  command: docker compose up -d
+  args: { chdir: "{{ clickhouse_data_path }}" }
+  register: ch_up
+  changed_when: "'Started' in ch_up.stdout or 'Recreating' in ch_up.stdout"
+

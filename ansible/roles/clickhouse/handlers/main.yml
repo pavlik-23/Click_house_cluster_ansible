@@ -1,0 +1,17 @@
+---
+# ===========================
+# Handlers - Restart services
+# ===========================
+
+- name: Restart ZooKeeper
+  community.docker.docker_container:
+    name: "{{ zookeeper_container_name }}"
+    state: started
+    restart: true
+
+- name: Restart ClickHouse
+  community.docker.docker_container:
+    name: "{{ clickhouse_container_name }}"
+    state: started
+    restart: true
+

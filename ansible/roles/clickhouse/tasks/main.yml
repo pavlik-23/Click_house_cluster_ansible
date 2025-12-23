@@ -1,0 +1,6 @@
+---
+- import_tasks: install.yml
+- import_tasks: configure.yml
+- import_tasks: up.yml
+- import_tasks: health.yml
+

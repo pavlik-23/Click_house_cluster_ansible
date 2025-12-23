@@ -1,0 +1,7 @@
+<clickhouse>
+  <max_server_memory_usage>{{ clickhouse_memory_limit | default(7500000000) }}</max_server_memory_usage>
+  <max_server_memory_usage_to_ram_ratio>{{ clickhouse_ram_ratio | default(0.9) }}</max_server_memory_usage_to_ram_ratio>
+  <max_thread_pool_size>{{ clickhouse_thread_pool | default(10000) }}</max_thread_pool_size>
+  <uncompressed_cache_size>{{ clickhouse_uncompressed_cache | default(8589934592) }}</uncompressed_cache_size>
+  <mark_cache_size>{{ clickhouse_mark_cache | default(5368709120) }}</mark_cache_size>
+</clickhouse>

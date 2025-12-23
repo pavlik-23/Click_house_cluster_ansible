@@ -1,0 +1,32 @@
+
+services:
+  clickhouse:
+    image: "{{ clickhouse_image }}:{{ clickhouse_version }}"
+    hostname: "clickhouse_{{ clickhouse_cluster_name }}_{{ inventory_hostname_short }}"
+    container_name: "clickhouse_{{ clickhouse_cluster_name }}_{{ inventory_hostname_short }}"
+    mem_limit: "{{ clickhouse_mem_limit }}"
+    network_mode: "host"
+    restart: always
+    ulimits:
+      nofile:
+        soft: 262144
+        hard: 262144
+
+    # Volumes (mapped to your actual structure)
+    volumes:
+      - "./config.d:/etc/clickhouse-server/config.d:rw"
+      - "./users.d:/etc/clickhouse-server/users.d:rw"
+      - "./data:/var/lib/clickhouse:rw"
+      - "./backups:/backups:rw"
+      - "./log:/var/log/clickhouse-server:rw"
+
+    # Optional Ports (disabled because you use host networking)
+    # ports:
+    #   - "8123:8123"
+    #   - "9000:9000"
+    #   - "9009:9009"
+
+    # Environment
+    environment:
+      - TZ={{ timezone }}
+

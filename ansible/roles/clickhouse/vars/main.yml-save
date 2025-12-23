@@ -1,0 +1,78 @@
+timezone: "Europe/Chisinau"
+
+############ ClickHouse ####################
+
+# ClickHouse
+clickhouse_image: clickhouse/clickhouse-server
+clickhouse_version: "23.3.13.6"
+clickhouse_cluster_name: ch_cluster
+clickhouse_default_password: "ch_pass"
+clickhouse_replication_user: "repl"
+clickhouse_replication_password: "repl_pass"
+clickhouse_mem_limit: "8192m"
+
+
+############ ClickHouse ports ############
+# Native/TCP (client nativ CH + inter-server pt. distributed)
+clickhouse_tcp_port: 9001
+
+# HTTP API (UI, curl, JDBC/ODBC prin HTTP)
+clickhouse_http_port: 8125
+
+# Inter-server HTTP (replica exchange, trebuie deschis între noduri)
+clickhouse_interserver_http_port: 9010
+# Opțional: hostname pentru interserver (de obicei IP-ul local)
+clickhouse_interserver_host: "{{ hostvars[inventory_hostname].ansible_host | default(inventory_hostname) }}"
+
+# Protocoale de compatibilitate (pune 0 ca să le dezactivezi)
+clickhouse_mysql_port: 0          # default CH = 9004; 0 = OFF
+clickhouse_postgresql_port: 0     # default CH = 9005; 0 = OFF
+clickhouse_grpc_port: 0           # default CH = 9100; 0 = OFF
+
+# Monitoring / metrics (dezactivează cu 0 dacă nu vrei)
+clickhouse_prometheus_port: 9365  # /metrics
+clickhouse_graphite_port: 0   
+
+
+clickhouse_macro_replica: "{{ inventory_hostname_short }}"
+
+# ClickHouse paths (folosești directoarele existente din repo)
+clickhouse_data_path: "/storage/clickhouse/clickhouse_{{ clickhouse_cluster_name }}"
+clickhouse_data_dir: "{{ clickhouse_data_path }}/data"
+clickhouse_logs_dir: "{{ clickhouse_data_path }}/log"
+clickhouse_config_dir: "{{ clickhouse_data_path }}/config.d"
+clickhouse_users_dir: "{{ clickhouse_data_path }}/users.d"
+
+############ ZooKeeper ####################
+
+# ZooKeeper
+
+zk_4lw_whitelist: "ruok,srvr,mntr,stat"
+zookeeper_image: zookeeper
+zookeeper_cluster_name: zookeeper_{{clickhouse_cluster_name}}
+zookeeper_version: "3.7.1"
+zookeeper_mem_limit: "2048m"
+zookeeper_client_port: 2183
+zookeeper_quorum_port: 2898       # sync
+zookeeper_election_port: 3898     # leader election
+
+# ZooKeeper paths
+zookeeper_data_path: "/storage/clickhouse/{{zookeeper_cluster_name}}"
+zookeeper_data_dir: "{{zookeeper_data_path}}/data"
+zookeeper_logs_dir: "{{zookeeper_data_path}}/logs"
+zookeeper_conf_file: "{{zookeeper_data_path}}/zoo.cfg" 
+
+zookeeper_servers:
+  - { id: 1, host: "10.192.24.147" }
+  - { id: 2, host: "10.192.24.149" }
+  - { id: 3, host: "10.192.24.151" }
+
+zookeeper_myid: >-
+  {{
+    (
+      zookeeper_servers
+      | selectattr('host', 'equalto', ansible_host | default(inventory_hostname))
+      | map(attribute='id')
+      | first
+    ) | default(1)
+  }}

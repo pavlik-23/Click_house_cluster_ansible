@@ -1,0 +1,67 @@
+---
+# ===========================
+# Install phase: create dirs + fix perms
+# ===========================
+
+# ---------- ClickHouse directories ----------
+- name: Ensure ClickHouse directories exist
+  file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - "{{ clickhouse_data_dir }}"
+    - "{{ clickhouse_logs_dir }}"
+    - "{{ clickhouse_config_dir }}"
+    - "{{ clickhouse_users_dir }}"
+
+# ---------- ZooKeeper directories ----------
+- name: Ensure ZooKeeper directories exist
+  file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - "{{ zookeeper_data_dir }}"
+    - "{{ zookeeper_logs_dir }}"
+
+# ---------- Ownership: ClickHouse ----------
+# UID/GID 101 = utilizatorul clickhouse din container
+- name: Fix ownership for ClickHouse (data, logs, config, users)
+  file:
+    path: "{{ item }}"
+    owner: 101
+    group: 101
+    recurse: yes
+  loop:
+    - "{{ clickhouse_data_dir }}"
+    - "{{ clickhouse_logs_dir }}"
+    - "{{ clickhouse_config_dir }}"
+    - "{{ clickhouse_users_dir }}"
+
+# ---------- Ownership: ZooKeeper ----------
+# UID/GID 1001 = utilizatorul zookeeper (Bitnami sau oficial)
+- name: Fix ownership for ZooKeeper (data, logs)
+  file:
+    path: "{{ item }}"
+    owner: 1001
+    group: 1001
+    recurse: yes
+  loop:
+    - "{{ zookeeper_data_dir }}"
+    - "{{ zookeeper_logs_dir }}"
+
+# ---------- Info Summary ----------
+- name: Print created paths summary
+  debug:
+    msg: |
+      ✅ Directoare ClickHouse:
+        - Data: {{ clickhouse_data_dir }}
+        - Logs: {{ clickhouse_logs_dir }}
+        - Config: {{ clickhouse_config_dir }}
+        - Users: {{ clickhouse_users_dir }}
+
+      ✅ Directoare ZooKeeper:
+        - Data: {{ zookeeper_data_dir }}
+        - Logs: {{ zookeeper_logs_dir }}
+

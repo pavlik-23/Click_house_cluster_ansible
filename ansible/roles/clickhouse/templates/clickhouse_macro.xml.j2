@@ -1,0 +1,6 @@
+<clickhouse>
+  <macros>
+    <cluster>{{ clickhouse_cluster_name }}</cluster>
+    <replica>{{ clickhouse_macro_replica | default(inventory_hostname_short) }}</replica>
+  </macros>
+</clickhouse>

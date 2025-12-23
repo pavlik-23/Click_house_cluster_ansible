@@ -1,0 +1,52 @@
+- name: Create directories (CH)
+  file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - "{{ clickhouse_data_dir }}"
+    - "{{ clickhouse_logs_dir }}"
+    - "{{ clickhouse_config_dir }}"
+    - "{{ clickhouse_users_dir }}"
+
+- name: Create directories (ZK)
+  file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - "{{ zookeeper_data_dir }}"
+    - "{{ zookeeper_logs_dir }}"
+
+# Permisiuni corecte pentru containere (uid/gid)
+- name: Fix ownership for ClickHouse data/log
+  file:
+    path: "{{ item }}"
+    owner: 101          # clickhouse
+    group: 101
+    recurse: yes
+  loop:
+    - "{{ clickhouse_data_dir }}"
+    - "{{ clickhouse_logs_dir }}"
+
+- name: Fix ownership for ZooKeeper data/log (Bitnami rulează ca 1001)
+  file:
+    path: "{{ item }}"
+    owner: 1001
+    group: 1001
+    recurse: yes
+  loop:
+    - "{{ zookeeper_data_dir }}"
+    - "{{ zookeeper_logs_dir }}"
+
+
+- name: Fix ownership for ClickHouse config and users
+  file:
+    path: "{{ item }}"
+    owner: 101
+    group: 101
+    recurse: true
+  loop:
+    - "{{ clickhouse_config_dir }}"
+    - "{{ clickhouse_users_dir }}"
+

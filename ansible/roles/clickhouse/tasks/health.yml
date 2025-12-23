@@ -1,0 +1,138 @@
+---
+# ===========================
+# Health checks: ZooKeeper + ClickHouse
+# ===========================
+
+- name: Wait for ZooKeeper client port
+  wait_for:
+    host: "127.0.0.1"
+    port: "{{ zookeeper_client_port }}"
+    timeout: 30
+
+- name: ZK ruok (expect imok)
+  command: "bash -lc \"echo ruok | nc -w 2 127.0.0.1 {{ zookeeper_client_port }}\""
+  register: zk_ruok
+  changed_when: false
+  failed_when: zk_ruok.rc != 0 or (zk_ruok.stdout | trim) != 'imok'
+
+- name: ZK srvr (leader/follower info)
+  command: "bash -lc \"echo srvr | nc -w 2 127.0.0.1 {{ zookeeper_client_port }}\""
+  register: zk_srvr
+  changed_when: false
+
+- name: Parse ZK mode/latency/followers
+  set_fact:
+    zk_mode: "{{ (zk_srvr.stdout | regex_search('^Mode:\\s*(.+)$', '\\1', multiline=True)) | default('unknown') }}"
+    zk_lat_min: "{{ (zk_srvr.stdout | regex_search('Latency min/avg/max:\\s*([0-9]+)', '\\1')) | default('') }}"
+    zk_lat_avg: "{{ (zk_srvr.stdout | regex_search('Latency min/avg/max:\\s*[0-9]+/([0-9]+)', '\\1')) | default('') }}"
+    zk_lat_max: "{{ (zk_srvr.stdout | regex_search('Latency min/avg/max:\\s*[0-9]+/[0-9]+/([0-9]+)', '\\1')) | default('') }}"
+    zk_followers: "{{ (zk_srvr.stdout | regex_search('Followers:\\s*([0-9]+)', '\\1')) | default('') }}"
+    zk_synced: "{{ (zk_srvr.stdout | regex_search('Synced followers:\\s*([0-9]+)', '\\1')) | default('') }}"
+
+# --------------------------- ClickHouse ---------------------------
+
+- name: Wait for ClickHouse TCP
+  wait_for:
+    host: "127.0.0.1"
+    port: "{{ clickhouse_tcp_port }}"
+    timeout: 45
+
+- name: CH HTTP /ping
+  command: "bash -lc \"curl -s --max-time 2 http://127.0.0.1:{{ clickhouse_http_port }}/ping || true\""
+  register: ch_ping
+  changed_when: false
+  failed_when: (ch_ping.stdout | trim) not in ['Ok.', 'OK', 'Ok']
+
+- name: CH version (HTTP)
+  command: >
+    bash -lc "curl -s --max-time 3
+    'http://127.0.0.1:{{ clickhouse_http_port }}/?query=SELECT%20version%28%29%20FORMAT%20TSVRaw' || true"
+  register: ch_version
+  changed_when: false
+
+- name: CH client SELECT 1 (in container)
+  command: >
+    bash -lc "docker exec -i {{ clickhouse_container_name }}
+    clickhouse-client --host 127.0.0.1 --port {{ clickhouse_tcp_port }}
+    -q 'SELECT 1'"
+  register: ch_select1
+  changed_when: false
+  failed_when: ch_select1.rc != 0
+
+- name: CH replicas quick status
+  command: >
+    bash -lc "docker exec -i {{ clickhouse_container_name }}
+    clickhouse-client --host 127.0.0.1 --port {{ clickhouse_tcp_port }}
+    -q \"SELECT
+           sumIf(is_readonly, is_readonly=1) AS readonly,
+           sumIf(is_session_expired, is_session_expired=1) AS expired,
+           sumIf(queue_size>0, queue_size>0) AS queues,
+           maxOrNull(replica_delay) AS max_delay
+         FROM system.replicas\""
+  register: ch_replicas
+  changed_when: false
+  failed_when: false
+
+- name: CH my role (leader/follower) – if any replicated tables
+  command: >
+    bash -lc "docker exec -i {{ clickhouse_container_name }}
+    clickhouse-client --host 127.0.0.1 --port {{ clickhouse_tcp_port }}
+    -q \"SELECT anyHeavy(is_leader) FROM system.replicas WHERE database NOT IN ('system')\""
+  register: ch_is_leader
+  changed_when: false
+  failed_when: false
+
+# --------------------------- Per-host summary ---------------------------
+
+- name: Build per-host health summary
+  set_fact:
+    health_summary:
+      host: "{{ inventory_hostname }}"
+      zk:
+        ruok: "{{ zk_ruok.stdout | trim }}"
+        mode: "{{ zk_mode }}"
+        lat_ms: "{{ zk_lat_min ~ '/' ~ zk_lat_avg ~ '/' ~ zk_lat_max if zk_lat_min != '' else '' }}"
+        followers: "{{ zk_followers }}"
+        synced: "{{ zk_synced }}"
+      ch:
+        http_ping: "{{ ch_ping.stdout | trim }}"
+        version: "{{ ch_version.stdout | trim }}"
+        select1: "{{ (ch_select1.rc == 0) | ternary('OK','ERR') }}"
+        replicas_raw: "{{ ch_replicas.stdout | trim }}"
+        is_leader: "{{ (ch_is_leader.stdout | trim) | default('') }}"
+
+- name: Pretty print per-host summary
+  debug:
+    msg:
+      - "🧭 {{ inventory_hostname }}"
+      - "  • ZK: {{ zk_mode | upper }} | ruok={{ zk_ruok.stdout | trim }} | lat(ms)={{ zk_lat_min }}/{{ zk_lat_avg }}/{{ zk_lat_max }} | followers={{ zk_followers }} synced={{ zk_synced }}"
+      - "  • CH: ver={{ ch_version.stdout | trim }} | /ping={{ ch_ping.stdout | trim }} | SELECT 1={{ (ch_select1.rc==0) | ternary('OK','ERR') }} | replicas={{ ch_replicas.stdout | trim }} | is_leader={{ ch_is_leader.stdout | trim }}"
+
+# --------------------------- Cluster-wide rollup ---------------------------
+
+- name: Aggregate cluster summary (run once)
+  run_once: true
+  delegate_to: localhost
+  vars:
+    hosts: "{{ ansible_play_hosts_all }}"
+  set_fact:
+    cluster_rollup: >-
+      {{
+        hosts
+        | map('extract', hostvars, 'health_summary')
+        | list
+      }}
+
+- name: Print cluster summary (run once)
+  run_once: true
+  delegate_to: localhost
+  debug:
+    msg: >-
+      {{
+        ['\n==== CLUSTER HEALTH SUMMARY ===='] +
+        (cluster_rollup | map('json_query',
+          "{host: host, zk_mode: zk.mode, zk_followers: zk.followers, ch_version: ch.version, ch_ping: ch.http_ping, ch_select1: ch.select1, ch_replica_status: ch.replicas_raw, ch_is_leader: ch.is_leader}"
+        ) | list
+        | map('to_yaml') | list)
+      }}
+

@@ -1,0 +1,35 @@
+<clickhouse>
+
+    <!-- ========== Ports configuration ========== -->
+    <http_port>{{ clickhouse_http_port }}</http_port>
+    <tcp_port>{{ clickhouse_tcp_port }}</tcp_port>
+
+    <interserver_http_port>{{ clickhouse_interserver_http_port }}</interserver_http_port>
+    <interserver_http_host>{{ clickhouse_interserver_host }}</interserver_http_host>
+
+    {% if clickhouse_mysql_port | int > 0 %}
+    <mysql_port>{{ clickhouse_mysql_port }}</mysql_port>
+    {% else %}
+    <mysql_port>0</mysql_port>
+    {% endif %}
+
+    {% if clickhouse_postgresql_port | int > 0 %}
+    <postgresql_port>{{ clickhouse_postgresql_port }}</postgresql_port>
+    {% else %}
+    <postgresql_port>0</postgresql_port>
+    {% endif %}
+
+    {% if clickhouse_grpc_port | int > 0 %}
+    <grpc_port>{{ clickhouse_grpc_port }}</grpc_port>
+    {% endif %}
+
+    <!-- ========== Network configuration ========== -->
+    <listen_host>0.0.0.0</listen_host>
+    <max_connections>4096</max_connections>
+    <keep_alive_timeout>3</keep_alive_timeout>
+
+    <!-- ========== Users configuration ========== -->
+    <users_config>/etc/clickhouse-server/users.d/users.xml</users_config>
+
+</clickhouse>
+

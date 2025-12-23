@@ -1,0 +1,18 @@
+<clickhouse>
+  <remote_servers>
+    <{{ clickhouse_cluster_name }}>
+      <shard>
+        <internal_replication>false</internal_replication>
+        {% for h in groups['clickhouse'] | default([]) %}
+        <replica>
+          <host>{{ hostvars[h].ansible_host | default(h) }}</host>
+          <port>{{ clickhouse_tcp_port }}</port>
+          {% if clickhouse_replication_user is defined %}<user>{{ clickhouse_replication_user }}</user>{% endif %}
+          {% if clickhouse_replication_password is defined %}<password>{{ clickhouse_replication_password }}</password>{% endif %}
+        </replica>
+        {% endfor %}
+      </shard>
+    </{{ clickhouse_cluster_name }}>
+  </remote_servers>
+</clickhouse>
+

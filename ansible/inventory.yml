@@ -1,0 +1,69 @@
+all:
+  children:
+
+    ###############################################################
+    # ✅ Health check group (ping + port validation)
+    ###############################################################
+    check:
+      hosts:
+        "10.192.24.147":
+          ansible_user: root
+          ping_check: true
+          check_ports:
+            # ZooKeeper
+            - 2183   # zookeeper_client_port
+            - 2898   # zookeeper_quorum_port
+            - 3898   # zookeeper_election_port
+            # ClickHouse
+            - 8125   # clickhouse_http_port
+            - 9001   # clickhouse_tcp_port
+            - 9010   # clickhouse_interserver_http_port
+            - 9365   # clickhouse_prometheus_port
+            - 9100   # clickhouse_grpc_port (dezactivat by default)
+            # Extra / reserved
+            - 9181   # future monitoring (custom exporter / agent)
+
+        "10.192.24.149":
+          ansible_user: root
+          ping_check: true
+          check_ports:
+            - 2183
+            - 2898
+            - 3898
+            - 8125
+            - 9001
+            - 9010
+            - 9365
+            - 9100
+            - 9181
+
+        "10.192.24.151":
+          ansible_user: root
+          ping_check: true
+          check_ports:
+            - 2183
+            - 2898
+            - 3898
+            - 8125
+            - 9001
+            - 9010
+            - 9365
+            - 9100
+            - 9181
+
+
+    ###############################################################
+    # 🧱 ClickHouse cluster nodes
+    ###############################################################
+    clickhouse:
+      hosts:
+        "10.192.24.147":
+          ansible_user: root
+          ping_check: true
+        "10.192.24.149":
+          ansible_user: root
+          ping_check: true
+        "10.192.24.151":
+          ansible_user: root
+          ping_check: true
+
